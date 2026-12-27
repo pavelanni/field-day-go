@@ -30,7 +30,7 @@
 - ✅ Form submits successfully
 - ✅ Redirects to confirmation page
 - ✅ Callsign stored as "W1AW" (uppercase)
-- ✅ Morse code plays for W1AW
+- ✅ Morse code plays "W1AW" followed by "TU 73"
 
 **Verification**:
 
@@ -111,7 +111,7 @@ sqlite3 test-validation.db "SELECT first_name, email FROM visitors WHERE email='
 
 - ✅ Form submits successfully
 - ✅ Both fields stored as empty strings
-- ✅ Morse code plays "73" (default when no callsign)
+- ✅ Morse code plays "TU 73" (default when no callsign)
 
 ### Scenario 6: Lowercase Callsign Normalization
 

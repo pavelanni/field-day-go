@@ -151,6 +151,36 @@ func TestNewVisitorHandler_POST(t *testing.T) {
 	}
 }
 
+func TestNewVisitorHandler_MorseMessage(t *testing.T) {
+	server, err := NewServer(":memory:", "", thisYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.store.Close()
+
+	for _, tc := range []struct {
+		callsign string
+		want     string
+	}{
+		{" w1aw ", "W1AW  TU 73"},
+		{"", "TU 73"},
+	} {
+		form := url.Values{"firstname": {"Test"}, "callsign": {tc.callsign}}
+		req := httptest.NewRequest(http.MethodPost, "/new", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rr := httptest.NewRecorder()
+		server.newVisitorHandler(rr, req)
+
+		location, err := rr.Result().Location()
+		if err != nil {
+			t.Fatalf("callsign %q: missing confirmation redirect: %v", tc.callsign, err)
+		}
+		if got := location.Query().Get("callsign"); got != tc.want {
+			t.Errorf("callsign %q: Morse message = %q, want %q", tc.callsign, got, tc.want)
+		}
+	}
+}
+
 func TestNewVisitorHandler_POST_MissingFirstName(t *testing.T) {
 	// Create test database
 	dbFile := "test_handler_missing.db"

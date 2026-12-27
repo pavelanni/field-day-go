@@ -11,7 +11,7 @@ A simple, robust visitor registration kiosk for Amateur Radio Field Day events. 
 - Embedded templates and static files for easy deployment
 - User-friendly web interface with mobile support (now with Tailwind CSS)
 - Post-event data export (HTML and CSV for SQLite)
-- Morse code playback for visitor callsigns
+- A Morse code greeting that plays the visitor's callsign (if provided) followed by **TU 73** (thank you and best regards)
 - Systemd service integration for kiosk mode
 - Designed for Raspberry Pi, Orange Pi, and other single-board computers
 
@@ -191,6 +191,6 @@ I created a `visitorstore` package and put all the store operations into it. If 
 
 I decided to switch from Bootstrap to Tailwind CSS. I started using Bootstrap in 2021, and now it's time to move on. This made the whole site more responsive and mobile-friendly. I am going to host it on a cloud this year, in addition to the local kiosk installation.
 
-I added a Morse code feature to the site. When a visitor is added, the program plays the Morse code of their callsign. If no callsign is provided, the program plays just **73**.
+I added a Morse code feature to the site. The original version played the visitor's callsign followed by **73**, or just **73** if they didn't enter a callsign.
 
 It was quite a journey with the Morse code feature. First, I added the Ebiten library to play sound locally on the Orange Pi computer. Then I thought that mobile users wouldn't be able to hear it and decided to play it in the browser. So now it generates WAV files and plays them in the browser. You can even use the `/morse-audio?callsign=YOURCALLSIGN` URL to play Morse code in the browser.
