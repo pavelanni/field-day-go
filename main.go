@@ -263,11 +263,9 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("newVisitorHandler save error: %v", err)
 		return
 	}
-	msg := v.Callsign
-	if msg != "" {
-		msg = msg + "  73"
-	} else {
-		msg = "73"
+	msg := "TU 73"
+	if v.Callsign != "" {
+		msg = v.Callsign + "  " + msg
 	}
 	http.Redirect(w, r, "/confirmation?callsign="+url.QueryEscape(msg)+"&name="+url.QueryEscape(v.FirstName), http.StatusSeeOther)
 }
