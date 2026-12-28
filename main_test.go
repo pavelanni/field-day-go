@@ -70,6 +70,47 @@ func TestConfirmHandler(t *testing.T) {
 	}
 }
 
+func TestRegistrationLicenseGuide(t *testing.T) {
+	server, err := NewServer(t.TempDir()+"/visitors.db", "", thisYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.store.Close()
+
+	for _, tc := range []struct {
+		name, callsign string
+		wantGuide      bool
+	}{
+		{"no call sign", "", true},
+		{"whitespace", "  ", true},
+		{"licensed", "W1AW", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			form := url.Values{"firstname": {"Alex"}, "lastname": {"Visitor"}, "callsign": {tc.callsign}}
+			req := httptest.NewRequest(http.MethodPost, "/new", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			post := httptest.NewRecorder()
+			server.newVisitorHandler(post, req)
+			if post.Code != http.StatusSeeOther {
+				t.Fatalf("registration returned %d", post.Code)
+			}
+
+			page := httptest.NewRecorder()
+			server.confirmHandler(page, httptest.NewRequest(http.MethodGet, post.Header().Get("Location"), nil))
+			body := page.Body.String()
+			if page.Code != http.StatusOK || !strings.Contains(body, "/morse-audio?callsign=") {
+				t.Fatalf("expected confirmation with Morse audio, got %d: %s", page.Code, body)
+			}
+			if strings.Contains(body, "arrl.org/getting-licensed") != tc.wantGuide {
+				t.Errorf("expected license guide: %t", tc.wantGuide)
+			}
+			if strings.Contains(body, "addEventListener(\"ended\"") == tc.wantGuide {
+				t.Error("unexpected audio-end redirect behavior")
+			}
+		})
+	}
+}
+
 func TestNewVisitorHandler_GET(t *testing.T) {
 	// Create test database
 	dbFile := "test_handler.db"

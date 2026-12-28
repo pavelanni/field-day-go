@@ -14,6 +14,12 @@
     </div>
     <script>
     document.addEventListener("DOMContentLoaded", function() {
+        {{if .ShowLicenseGuide}}
+        // Leave time to read the guide even after the short Morse greeting ends.
+        setTimeout(function() {
+            window.location.href = "/new";
+        }, 15000);
+        {{else}}
         var audio = document.querySelector("audio");
         if (audio) {
             audio.addEventListener("ended", function() {
@@ -24,6 +30,7 @@
                 window.location.href = "/new";
             }, 5000);
         }
+        {{end}}
     });
     </script>
 </body>

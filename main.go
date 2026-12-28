@@ -175,7 +175,10 @@ func (s *Server) homeHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) confirmHandler(w http.ResponseWriter, r *http.Request) {
 	callsign := r.URL.Query().Get("callsign")
 	name := r.URL.Query().Get("name")
-	data := map[string]any{"Year": s.year, "Callsign": callsign, "Name": name}
+	data := map[string]any{
+		"Year": s.year, "Callsign": callsign, "Name": name,
+		"ShowLicenseGuide": r.URL.Query().Get("learn") == "1",
+	}
 	tmpl := s.templates["confirm"]
 	if err := tmpl.ExecuteTemplate(w, "tailwind-refresh", data); err != nil {
 		http.Error(w, "Template execution error", http.StatusInternalServerError)
@@ -289,7 +292,11 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 	if v.Callsign != "" {
 		msg = v.Callsign + "  " + msg
 	}
-	http.Redirect(w, r, "/confirmation?callsign="+url.QueryEscape(msg)+"&name="+url.QueryEscape(v.FirstName), http.StatusSeeOther)
+	query := url.Values{"callsign": {msg}, "name": {v.FirstName}}
+	if v.Callsign == "" {
+		query.Set("learn", "1")
+	}
+	http.Redirect(w, r, "/confirmation?"+query.Encode(), http.StatusSeeOther)
 }
 
 // Handler to serve Morse code audio as WAV

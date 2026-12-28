@@ -12,6 +12,13 @@
               Your browser does not support the audio element.
             </audio>
             {{end}}
+            {{if .ShowLicenseGuide}}
+            <section class="mb-4">
+                <h2 class="text-xl font-semibold mb-2">Curious about ham radio?</h2>
+                <p class="mb-2">Ask a volunteer here about studying for the Technician exam and finding a local test session.</p>
+                <p>Save this address for later:<br><b>arrl.org/getting-licensed</b></p>
+            </section>
+            {{end}}
             <a class="inline-block bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition" href="/new" role="button">Return</a>
         </div>
     </div>
