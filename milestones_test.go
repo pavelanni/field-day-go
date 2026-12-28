@@ -3,11 +3,13 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pavelanni/field-day-go/visitorstore"
 )
@@ -86,6 +88,9 @@ func TestVisitorMilestones(t *testing.T) {
 			t.Fatalf("%s at %d: got %d", tc.method, count, w.Code)
 		}
 		body := w.Body.String()
+		if strings.Contains(body, "by this time") {
+			t.Error("unexpected same-time comparison without historical data")
+		}
 
 		var want []string
 		for i, year := range years {
@@ -101,6 +106,41 @@ func TestVisitorMilestones(t *testing.T) {
 		}
 		if tc.heading != "" && (headings != 1 || !strings.Contains(body, tc.heading)) {
 			t.Errorf("%s at %d: want only heading %q", tc.method, count, tc.heading)
+		}
+	}
+}
+
+func TestLastYearOnRegistrationPage(t *testing.T) {
+	dir := t.TempDir()
+	server, err := NewServer(filepath.Join(dir, "current.db"), "", "2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.store.Close()
+	path := filepath.Join(dir, "last.csv")
+	if err := os.WriteFile(path, []byte("CreatedAt\n2025-06-28T19:00:00Z\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server.lastYear, err = visitorstore.LoadLastYear(path, server.year)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		hour int
+		want string
+	}{
+		{18, "0 visitors by this time in 2025"},
+		{19, "1 visitor by this time in 2025"},
+	} {
+		now := time.Date(2026, time.June, 27, tc.hour, 0, 0, 0, time.UTC)
+		var page strings.Builder
+		if err := server.templates["new"].ExecuteTemplate(&page, "tailwind", server.registrationData(12, now)); err != nil {
+			t.Fatal(err)
+		}
+		text := strings.Join(strings.Fields(tagPattern.ReplaceAllString(page.String(), " ")), " ")
+		if !strings.Contains(text, "12 visitors so far in 2026 "+tc.want) {
+			t.Errorf("at %v: expected current total followed by %q", now, tc.want)
 		}
 	}
 }
