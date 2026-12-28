@@ -125,6 +125,28 @@ go run cmd/exportbolt/main.go --db results/fd2025.db --out results/fd2025.csv
 
 The output will be saved to the `results/fd2025.csv` file.
 
+### Compare attendance with last year's Field Day
+
+To show how many people had signed in by the same time last year, start the
+kiosk with the previous event's CSV export. For example, to compare 2026 with
+2025, run
+
+```sh
+./fieldday --db fd2026.db --year 2026 --last-year-csv results/fd2025.csv
+```
+
+You can also set `FD_LAST_YEAR_CSV`. Only the `CreatedAt` or `created_at`
+column is needed, with one RFC 3339 timestamp per visitor (for example,
+`2025-06-28T14:30:00-04:00`). A timestamp-only CSV works. The kiosk reads
+the file once at startup and keeps only the times in memory.
+
+Each time the registration page loads, it compares the same point in the
+[Field Day weekend](https://www.arrl.org/field-day). For example, Saturday,
+June 27, 2026 at 18:30 UTC corresponds to Saturday, June 28, 2025 at 18:30 UTC.
+Omit the file to hide the comparison. If the file cannot be read or contains
+invalid or wrong-year timestamps, the kiosk logs a warning and continues
+registering visitors without the comparison.
+
 ---
 
 ## Development History
