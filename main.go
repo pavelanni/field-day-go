@@ -200,6 +200,30 @@ func (s *Server) listHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// registrationData compares saved registrations, not the next visitor number.
+func (s *Server) registrationData(total int) map[string]any {
+	type milestone struct {
+		Year                      string
+		Visitors, Rank, Remaining int
+	}
+	history := []milestone{
+		{Year: "2021", Visitors: 141, Rank: 2},
+		{Year: "2022", Visitors: 111, Rank: 4},
+		{Year: "2023", Visitors: 132, Rank: 3},
+		{Year: "2024", Visitors: 96, Rank: 11},
+		{Year: "2025", Visitors: 114, Rank: 7},
+	}
+	for i := range history {
+		history[i].Remaining = history[i].Visitors - total
+	}
+	return map[string]any{
+		"Year":           s.year,
+		"CurrentVisitor": total + 1,
+		"TotalVisitors":  total,
+		"History":        history,
+	}
+}
+
 // Morse code is now played in the browser via generated WAV files served by the backend.
 // The morse package's Play method is retained for possible future CLI/desktop use.
 func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
@@ -211,7 +235,7 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 			log.Printf("newVisitorHandler totals error: %v", err)
 			return
 		}
-		data := map[string]any{"Year": s.year, "CurrentVisitor": totalVisitors + 1, "TotalVisitors": totalVisitors}
+		data := s.registrationData(totalVisitors)
 		if err := tmpl.ExecuteTemplate(w, "tailwind", data); err != nil {
 			http.Error(w, "Template execution error", http.StatusInternalServerError)
 			log.Printf("newVisitorHandler template error: %v", err)
@@ -238,18 +262,16 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 	// Validate fields
 	if err := v.Validate(); err != nil {
 		if valErr, ok := err.(*visitorstore.ValidationError); ok {
-			w.WriteHeader(http.StatusBadRequest)
 			tmpl := s.templates["new"]
 			totalVisitors, err := s.store.TotalVisitors()
 			if err != nil {
+				http.Error(w, "Failed to get totals", http.StatusInternalServerError)
 				log.Printf("newVisitorHandler totals error on validation re-render: %v", err)
+				return
 			}
-			data := map[string]any{
-				"Year":           s.year,
-				"CurrentVisitor": totalVisitors + 1,
-				"TotalVisitors":  totalVisitors,
-				"Error":          valErr.Error(),
-			}
+			w.WriteHeader(http.StatusBadRequest)
+			data := s.registrationData(totalVisitors)
+			data["Error"] = valErr.Error()
 			if err := tmpl.ExecuteTemplate(w, "tailwind", data); err != nil {
 				http.Error(w, "Template execution error", http.StatusInternalServerError)
 				log.Printf("newVisitorHandler template error: %v", err)

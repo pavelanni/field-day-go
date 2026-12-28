@@ -24,38 +24,25 @@
             </h3>
             <table class="min-w-full text-sm">
                 <tbody>
+                    {{range .History}}
                     <tr class="even:bg-gray-50 hover:bg-blue-50">
-                        <td class="px-4 py-2 border-b border-gray-200">2021</td>
+                        <th scope="row" class="px-4 py-2 border-b border-gray-200">{{.Year}}</th>
                         <td class="px-4 py-2 border-b border-gray-200">
-                            <b>141</b> (#2 nationwide)
+                            <b>{{.Visitors}}</b> (#{{.Rank}} nationwide)
+                        </td>
+                        <td class="px-4 py-2 border-b border-gray-200">
+                            {{if gt .Remaining 0}}{{.Remaining}} to go{{else}}<b>Reached</b>{{end}}
                         </td>
                     </tr>
-                    <tr class="even:bg-gray-50 hover:bg-blue-50">
-                        <td class="px-4 py-2 border-b border-gray-200">2022</td>
-                        <td class="px-4 py-2 border-b border-gray-200">
-                            <b>111</b> (#4 nationwide)
-                        </td>
-                    </tr>
-                    <tr class="even:bg-gray-50 hover:bg-blue-50">
-                        <td class="px-4 py-2 border-b border-gray-200">2023</td>
-                        <td class="px-4 py-2 border-b border-gray-200">
-                            <b>132</b> (#3 nationwide)
-                        </td>
-                    </tr>
-                    <tr class="even:bg-gray-50 hover:bg-blue-50">
-                        <td class="px-4 py-2 border-b border-gray-200">2024</td>
-                        <td class="px-4 py-2 border-b border-gray-200">
-                            <b>96</b> (#11 nationwide)
-                        </td>
-                    </tr>
-                    <tr class="even:bg-gray-50 hover:bg-blue-50">
-                        <td class="px-4 py-2">2025</td>
-                        <td class="px-4 py-2"><b>114</b> (#7 nationwide)</td>
-                    </tr>
+                    {{end}}
                 </tbody>
             </table>
         </div>
-        <h3 class="text-md font-semibold mb-2">Let's get to the top again!</h3>
+        {{range .History}}
+        {{if eq .Remaining 0}}
+        <h3 class="text-lg font-semibold mb-2 text-center">We reached the {{.Year}} total!</h3>
+        {{end}}
+        {{end}}
         <div class="flex-1 flex flex-col items-center justify-center">
             <p class="text-8xl font-bold text-orange-500">{{.TotalVisitors}}</p>
             <p class="text-lg font-semibold text-gray-600 mt-2">visitors so far in {{.Year}}</p>
