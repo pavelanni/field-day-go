@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -141,6 +143,60 @@ func TestNewVisitorHandler_GET(t *testing.T) {
 	}
 	if !strings.Contains(body, "visitors so far in") {
 		t.Errorf("newVisitorHandler GET should contain visitor count display")
+	}
+}
+
+func TestNewVisitorHandler_PreservesRejectedForm(t *testing.T) {
+	server, err := NewServer(":memory:", "", thisYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.store.Close()
+
+	input := func(body, name string) string {
+		t.Helper()
+		tag := regexp.MustCompile(`<input\b[^>]*\bname="` + name + `"[^>]*>`).FindString(body)
+		if tag == "" {
+			t.Fatalf("missing input %q", name)
+		}
+		return tag
+	}
+
+	form := url.Values{
+		"callsign": {"bad-call"}, "firstname": {`Alex "AJ" <Guest>`},
+		"lastname": {"Van Dyke"}, "email": {"Alex@example.org"},
+		"nfarl": {"on"}, "firsttime": {"on"},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/new", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	post := httptest.NewRecorder()
+	server.newVisitorHandler(post, req)
+	if post.Code != http.StatusBadRequest || !strings.Contains(post.Body.String(), "Callsign must be") {
+		t.Fatalf("expected a 400 with the callsign error, got %d", post.Code)
+	}
+
+	// The next visitor on this kiosk must get a blank form.
+	get := httptest.NewRecorder()
+	server.newVisitorHandler(get, httptest.NewRequest(http.MethodGet, "/new", nil))
+	if get.Code != http.StatusOK || strings.Contains(get.Body.String(), "Validation Error:") {
+		t.Fatalf("expected a fresh registration page, got %d", get.Code)
+	}
+	for _, name := range []string{"callsign", "firstname", "lastname", "email"} {
+		want := `value="` + html.EscapeString(form.Get(name)) + `"`
+		if !strings.Contains(input(post.Body.String(), name), want) {
+			t.Errorf("rejected form: %s does not contain %s", name, want)
+		}
+		if tag := input(get.Body.String(), name); strings.Contains(tag, "value=") && !strings.Contains(tag, `value=""`) {
+			t.Errorf("fresh form: %s is not empty", name)
+		}
+	}
+	for _, name := range []string{"nfarl", "contactme", "youth", "firsttime"} {
+		if strings.Contains(input(post.Body.String(), name), "checked") != form.Has(name) {
+			t.Errorf("rejected form: wrong checked state for %s", name)
+		}
+		if strings.Contains(input(get.Body.String(), name), "checked") {
+			t.Errorf("fresh form: %s is checked", name)
+		}
 	}
 }
 
