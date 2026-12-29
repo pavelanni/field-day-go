@@ -225,6 +225,7 @@ func (s *Server) registrationData(total int, now time.Time) map[string]any {
 		"CurrentVisitor": total + 1,
 		"TotalVisitors":  total,
 		"History":        history,
+		"Visitor":        visitorstore.Visitor{},
 	}
 	if s.lastYear != nil {
 		data["LastYear"] = s.lastYear.Year
@@ -264,7 +265,8 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Normalize fields (Validate normalizes callsign and email)
+	// Keep the submitted form intact while normalizing the visitor for storage.
+	submitted := v
 	v.FirstName = strings.TrimSpace(v.FirstName)
 	v.LastName = strings.TrimSpace(v.LastName)
 
@@ -281,6 +283,7 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			data := s.registrationData(totalVisitors, time.Now())
 			data["Error"] = valErr.Error()
+			data["Visitor"] = submitted
 			if err := tmpl.ExecuteTemplate(w, "tailwind", data); err != nil {
 				http.Error(w, "Template execution error", http.StatusInternalServerError)
 				log.Printf("newVisitorHandler template error: %v", err)
