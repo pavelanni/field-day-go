@@ -33,6 +33,7 @@ var staticFS embed.FS
 type Server struct {
 	store     *visitorstore.VisitorStore
 	members   *memberlookup.Lookup
+	lastYear  *visitorstore.LastYear
 	templates map[string]*template.Template
 	year      string
 }
@@ -204,7 +205,7 @@ func (s *Server) listHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // registrationData compares saved registrations, not the next visitor number.
-func (s *Server) registrationData(total int) map[string]any {
+func (s *Server) registrationData(total int, now time.Time) map[string]any {
 	type milestone struct {
 		Year                      string
 		Visitors, Rank, Remaining int
@@ -219,12 +220,17 @@ func (s *Server) registrationData(total int) map[string]any {
 	for i := range history {
 		history[i].Remaining = history[i].Visitors - total
 	}
-	return map[string]any{
+	data := map[string]any{
 		"Year":           s.year,
 		"CurrentVisitor": total + 1,
 		"TotalVisitors":  total,
 		"History":        history,
 	}
+	if s.lastYear != nil {
+		data["LastYear"] = s.lastYear.Year
+		data["LastYearCount"] = s.lastYear.CountAt(now)
+	}
+	return data
 }
 
 // Morse code is now played in the browser via generated WAV files served by the backend.
@@ -238,7 +244,7 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 			log.Printf("newVisitorHandler totals error: %v", err)
 			return
 		}
-		data := s.registrationData(totalVisitors)
+		data := s.registrationData(totalVisitors, time.Now())
 		if err := tmpl.ExecuteTemplate(w, "tailwind", data); err != nil {
 			http.Error(w, "Template execution error", http.StatusInternalServerError)
 			log.Printf("newVisitorHandler template error: %v", err)
@@ -273,7 +279,7 @@ func (s *Server) newVisitorHandler(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			w.WriteHeader(http.StatusBadRequest)
-			data := s.registrationData(totalVisitors)
+			data := s.registrationData(totalVisitors, time.Now())
 			data["Error"] = valErr.Error()
 			if err := tmpl.ExecuteTemplate(w, "tailwind", data); err != nil {
 				http.Error(w, "Template execution error", http.StatusInternalServerError)
@@ -391,6 +397,7 @@ func main() {
 		flagAddr    string
 		flagYear    string
 		flagMembers string
+		flagHistory string
 	)
 
 	// Defaults can be overridden by environment variables
@@ -412,12 +419,14 @@ func main() {
 		flagYear = thisYear
 	}
 	flagMembers = os.Getenv("FD_MEMBERS")
+	flagHistory = os.Getenv("FD_LAST_YEAR_CSV")
 
 	pflag.StringVar(&flagDB, "db", flagDB, "Path to SQLite DB file (required)")
 	pflag.StringVar(&flagPort, "port", flagPort, "Port to listen on")
 	pflag.StringVar(&flagAddr, "addr", flagAddr, "Bind address")
 	pflag.StringVar(&flagYear, "year", flagYear, "Event year for templates")
 	pflag.StringVar(&flagMembers, "members", flagMembers, "Path to club members CSV file")
+	pflag.StringVar(&flagHistory, "last-year-csv", flagHistory, "Previous Field Day visitor CSV for the same-time count")
 	pflag.Parse()
 
 	if flagDB == "" {
@@ -427,6 +436,12 @@ func main() {
 	server, err := NewServer(flagDB, flagMembers, flagYear)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if flagHistory != "" {
+		server.lastYear, err = visitorstore.LoadLastYear(flagHistory, flagYear)
+		if err != nil {
+			log.Printf("Last year's comparison disabled: %v", err)
+		}
 	}
 
 	if err := server.run(flagAddr, flagPort); err != nil {
