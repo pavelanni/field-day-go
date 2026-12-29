@@ -127,22 +127,32 @@ The output will be saved to the `results/fd2025.csv` file.
 
 ### Compare attendance with last year's Field Day
 
-To show how many people had signed in by the same time last year, start the
-kiosk with the previous event's CSV export. For example, to compare 2026 with
-2025, run
+After Field Day 2026, export only the sign-in times from the SQLite database.
+This leaves names, call signs and email addresses out of the CSV.
 
 ```sh
-./fieldday --db fd2026.db --year 2026 --last-year-csv results/fd2025.csv
+sqlite3 -csv -header fd2026.db "SELECT created_at FROM visitors" > fd2026-times.csv
 ```
 
-You can also set `FD_LAST_YEAR_CSV`. Only the `CreatedAt` or `created_at`
-column is needed, with one RFC 3339 timestamp per visitor (for example,
-`2025-06-28T14:30:00-04:00`). A timestamp-only CSV works. The kiosk reads
-the file once at startup and keeps only the times in memory.
+Keep only `fd2026-times.csv` for next year's comparison. Delete the visitor
+database and any full exports within 30 days after the event, as promised on
+the [privacy page](templates/privacy.go.html).
+
+Start the 2027 kiosk with that file to show how many people had signed in by
+the same time last year.
+
+```sh
+./fieldday --db fd2027.db --year 2027 --last-year-csv fd2026-times.csv
+```
+
+You can also set `FD_LAST_YEAR_CSV`. The CSV needs a `created_at` or `CreatedAt`
+header and one RFC 3339 timestamp per visitor (for example,
+`2026-06-27T14:30:00-04:00`). The kiosk reads the file once at startup and
+keeps only the times in memory.
 
 Each time the registration page loads, it compares the same point in the
 [Field Day weekend](https://www.arrl.org/field-day). For example, Saturday,
-June 27, 2026 at 18:30 UTC corresponds to Saturday, June 28, 2025 at 18:30 UTC.
+June 26, 2027 at 18:30 UTC corresponds to Saturday, June 27, 2026 at 18:30 UTC.
 Omit the file to hide the comparison. If the file cannot be read or contains
 invalid or wrong-year timestamps, the kiosk logs a warning and continues
 registering visitors without the comparison.
